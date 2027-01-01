@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpareSignal — is this part still made?</title>
+<meta name="description" content="Type a part number and read the vendor end-of-life notice behind it: status, key dates, the replacement the maker names, and the bulletin it came from. Covers enterprise IT hardware and electronic components.">
+<meta name="robots" content="index, follow">
+<meta property="og:title" content="SpareSignal — is this part still made?">
+<meta property="og:description" content="A live check of two vendor-notice databases: status, dates, named replacement, and the bulletin behind each record.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23251f21'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%2373a89a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="head">
+    <p class="brand">SpareSignal <span class="brand-ar" lang="ar" dir="rtl">سبير سيجنال</span></p>
+    <h1 data-i18n="title">Is this part still made?</h1>
+    <p class="fact" data-i18n="fact">A live check of two vendor-notice databases</p>
+    <p class="intro" data-i18n="intro">Type a part number. SpareSignal reads the vendor end-of-life notices behind two databases and tells you the part's status, the dates that matter, the replacement the maker names, and the bulletin it came from. When neither database knows the part, it says so instead of guessing.</p>
+    <p class="scope" data-i18n="scope">Coverage: enterprise IT hardware and electronic components. Not industrial automation, packaging or food-processing machinery.</p>
+  </header>
+
+  <section class="panel">
+    <div class="row-between">
+      <h2 data-i18n="checkLabel">Check a part</h2>
+      <button type="button" id="langBtn" class="btn ghost small" aria-label="Switch language">العربية</button>
+    </div>
+    <label class="field-label" for="parts" data-i18n="fieldLabel">Part numbers</label>
+    <input id="parts" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="WS-C3850-24T-L, AD9240ASZ">
+    <div class="actions">
+      <button type="button" id="checkBtn" class="btn primary" data-i18n="button">Check</button>
+      <button type="button" id="exampleBtn" class="btn ghost" data-i18n="example">Try WS-C3850-24T-L</button>
+    </div>
+    <p class="hint" data-i18n="hint">One number, or a list separated by commas, spaces or new lines. Up to 25 at a time.</p>
+    <p id="error" class="error" hidden></p>
+    <p id="notice" class="notice" hidden></p>
+  </section>
+
+  <section class="results" id="resultsSection">
+    <h2 data-i18n="resultsLabel">What the notices say</h2>
+    <p id="summary" class="summary"></p>
+    <p id="idle" class="idle" data-i18n="idle">Nothing checked yet. Type a part number above.</p>
+    <div id="rows"></div>
+  </section>
+
+  <section class="coverage">
+    <h2 data-i18n="coverageHeading">What this checks, and what it does not</h2>
+    <dl>
+      <dt data-i18n="itLabel">IT hardware</dt>
+      <dd data-i18n="itValue">30 vendors and 4,961 product families, with the end-of-sale and end-of-service-life date read from the vendor's own bulletin (EOSL.ai).</dd>
+      <dt data-i18n="compLabel">Electronic components</dt>
+      <dd data-i18n="compValue">2,334 parts, 1,533 of them with a last-time-buy date taken from a manufacturer notice (Component Partner).</dd>
+    </dl>
+    <div class="callout">
+      <h3 data-i18n="gapTitle">What comes back as not known</h3>
+      <p data-i18n="gapBody">No open notice database exists for industrial automation (PLCs, drives, servos) or for packaging and food-processing machinery. Those parts come back as not known, which is the honest answer, not a clean bill of health. Stock levels, prices and remanufacture options are not on this page either.</p>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p data-i18n="closing">Every row keeps its source link and the date its source last checked it. Confirm critical dates against the vendor bulletin before you buy or plan a shutdown. Nothing is ordered, sold or stored on this page.</p>
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
