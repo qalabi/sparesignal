@@ -4,6 +4,8 @@
     var EOSL = 'https://eosl.ai/api/v1/check';
     var CP = 'https://componentpartner.com/api/bom-check';
     var MAX_PARTS = 25;
+    /* حصة الخدمة كما ترجعها: لا نخمّنها، نقرأها من الرد */
+    var QUOTA = { remaining: null, limit: null, keyed: false };
 
     var dict = {
         en: {
@@ -29,6 +31,9 @@
             gapBody: 'No open notice database exists for industrial automation (PLCs, drives, servos) or for packaging and food-processing machinery. Those parts come back as not known, which is the honest answer, not a clean bill of health. Stock levels, prices and remanufacture options are not on this page either.',
             closing: 'Every row keeps its source link and the date its source last checked it. Confirm critical dates against the vendor bulletin before you buy or plan a shutdown. Nothing is ordered, sold or stored on this page.',
             errorNetwork: 'The check did not finish: one of the two databases did not answer. Try again in a minute.',
+            errorLimit: 'This device has reached today\u2019s check limit \u2014 try again tomorrow.',
+            quotaLeft: function (n) { return n === 1 ? '1 check left today' : n + ' checks left today'; },
+            keyNote: 'This service changes in March 2027: list checks will need an API key.',
             noticeEosl: 'EOSL.ai did not answer, so this check carries no IT-hardware result.',
             noticeCp: 'Component Partner did not answer, so this check carries no component result.',
             noneChecked: 'Enter at least one part number.',
@@ -89,6 +94,9 @@
             gapBody: 'لا توجد قاعدة إشعارات مفتوحة للأتمتة الصناعية (وحدات التحكم والدرايفات والسيرفو) ولا لآلات التعبئة والتغليف والأغذية. هذه القطع تعود بـ«غير معروف»، وهي الإجابة الصادقة، لا شهادة سلامة. كذلك لا يعرض هذا الموقع كميات المخزون ولا الأسعار ولا جهات إعادة التصنيع.',
             closing: 'كل سطر يحفظ رابط مصدره وتاريخ آخر تحقق من المصدر. أكّد التواريخ الحرجة على نشرة المصنّع قبل الشراء أو التخطيط لإيقاف خط. لا بيع ولا شراء ولا تخزين من هذه الصفحة.',
             errorNetwork: 'لم يكتمل الفحص: إحدى القاعدتين لم تُجب. أعد المحاولة بعد دقيقة.',
+            errorLimit: 'وصل حد الفحص اليومي لهذا الجهاز — جرّب بكرة.',
+            quotaLeft: function (n) { return n === 1 ? 'فاضل فحص واحد النهاردة' : n === 2 ? 'فاضل فحصان النهاردة' : (n >= 3 && n <= 10 ? 'فاضل ' + n + ' فحوص النهاردة' : 'فاضل ' + n + ' فحصًا النهاردة'); },
+            keyNote: 'هذه الخدمة ستتغير في مارس ٢٠٢٧: الفحص بالقائمة سيحتاج مفتاح API.',
             noticeEosl: 'EOSL.ai لم تُجب، فهذا الفحص لا يحمل نتيجة عتاد تقنية المعلومات.',
             noticeCp: 'Component Partner لم تُجب، فهذا الفحص لا يحمل نتيجة المكوّنات.',
             noneChecked: 'اكتب رقم قطعة واحدًا على الأقل.',
@@ -155,11 +163,53 @@
         return out;
     }
 
+    function readQuota(data) {
+        if (!data || typeof data !== 'object') return;
+        if (typeof data.remaining_today !== 'undefined') QUOTA.remaining = Number(data.remaining_today);
+        if (typeof data.daily_limit !== 'undefined') QUOTA.limit = Number(data.daily_limit);
+        if (data.api_key_required || data.requires_api_key || data.api_key || data.key_required) QUOTA.keyed = true;
+    }
+
     function getJson(url) {
         return fetch(url, { headers: { Accept: 'application/json' } }).then(function (response) {
-            if (!response.ok) throw new Error('HTTP ' + response.status);
-            return response.json();
+            return response.text().then(function (text) {
+                var data = null;
+                try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+                readQuota(data);
+                if (!response.ok) {
+                    var err = new Error('HTTP ' + response.status);
+                    err.status = response.status;
+                    err.data = data;
+                    throw err;
+                }
+                return data;
+            });
         });
+    }
+
+    function isLimit(err) {
+        if (!err) return false;
+        if (err.status === 429) return true;
+        var d = err.data || {};
+        if (d.limit_reached === true) return true;
+        if (typeof d.remaining_today !== 'undefined' && Number(d.remaining_today) <= 0 && (d.error || d.code || d.message)) return true;
+        return false;
+    }
+
+    function paintQuota() {
+        var host = document.getElementById('notice');
+        var box = document.getElementById('quota');
+        var text = '';
+        if (QUOTA.remaining !== null && !isNaN(QUOTA.remaining)) text = t().quotaLeft(QUOTA.remaining);
+        if (QUOTA.keyed) text = text ? text + ' \u00b7 ' + t().keyNote : t().keyNote;
+        if (!text) { if (box) box.hidden = true; return; }
+        if (!box) {
+            box = el('p', 'quota');
+            box.id = 'quota';
+            if (host && host.parentNode) host.parentNode.insertBefore(box, host.nextSibling);
+        }
+        box.hidden = false;
+        box.textContent = text;
     }
 
     function eoslStatus(status) {
@@ -340,14 +390,17 @@
         button.textContent = t().busy;
         var parts = parseParts(raw);
         var query = encodeURIComponent(parts.join(','));
-        var cp = getJson(CP + '?parts=' + query).catch(function () { return null; });
-        var eosl = getJson(EOSL + '?parts=' + query).catch(function () { return null; });
+        var cpErr = null, eoslErr = null;
+        var cp = getJson(CP + '?parts=' + query).catch(function (e) { cpErr = e; return null; });
+        var eosl = getJson(EOSL + '?parts=' + query).catch(function (e) { eoslErr = e; return null; });
         return Promise.all([cp, eosl]).then(function (out) {
             if (!out[0] && !out[1]) {
                 error.hidden = false;
-                error.textContent = t().errorNetwork;
+                error.textContent = (isLimit(cpErr) || isLimit(eoslErr)) ? t().errorLimit : t().errorNetwork;
+                paintQuota();
                 return;
             }
+            paintQuota();
             rows = merge(parts, out[0], out[1]);
             ran = true;
             render();
@@ -361,9 +414,10 @@
             } else {
                 notice.hidden = true;
             }
-        }).catch(function () {
+        }).catch(function (e) {
             error.hidden = false;
-            error.textContent = t().errorNetwork;
+            error.textContent = isLimit(e) ? t().errorLimit : t().errorNetwork;
+            paintQuota();
         }).then(function () {
             button.disabled = false;
             button.textContent = t().button;
